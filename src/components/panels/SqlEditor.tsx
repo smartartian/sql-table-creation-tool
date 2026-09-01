@@ -1,15 +1,12 @@
-import { useState, useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useDesignerStore, collectTableIdsForFolder } from '@/store';
 import { generateDDL } from '@/sql-generator';
-import { downloadTextFile } from '@/file-manager';
-import { Database, Copy, Download } from 'lucide-react';
+import { Copy, Check } from 'lucide-react';
 
-// SQL 编辑器独立面板：包含数据库类型切换（MySQL/达梦）与 SQL 预览
-// 与画布一致：按左侧筛选的文件夹展示对应表的 SQL
+// SQL 编辑器：只显示SQL内容（工具栏已移到Home.tsx的CenterToolbar）
 export default function SqlEditor() {
   const model = useDesignerStore((s) => s.model);
   const ui = useDesignerStore((s) => s.ui);
-  const setDatabaseType = useDesignerStore((s) => s.setDatabaseType);
   const [copied, setCopied] = useState(false);
 
   // 按左侧筛选范围过滤表和关系
@@ -32,67 +29,25 @@ export default function SqlEditor() {
     setTimeout(() => setCopied(false), 1500);
   };
 
-  const handleDownload = () => {
-    downloadTextFile(sql, `${model.databaseType}_schema.sql`, 'text/plain');
-  };
-
   return (
-    <div className="flex flex-col h-full bg-white">
-      {/* SQL 编辑器工具栏：数据库切换 + 操作（白色） */}
-      <div className="flex items-center gap-1 px-3 py-2 bg-white border-b border-gov-border shrink-0">
-        <Database size={14} className="text-gov-textSecondary" />
-        <div className="flex items-center rounded overflow-hidden border border-gov-border">
-          <button
-            onClick={() => setDatabaseType('mysql')}
-            className={`px-2.5 py-1 text-xs transition-colors ${
-              model.databaseType === 'mysql'
-                ? 'bg-gov-blue text-white'
-                : 'text-gov-textSecondary hover:bg-gov-bg'
-            }`}
-          >
-            MySQL
-          </button>
-          <button
-            onClick={() => setDatabaseType('dm')}
-            className={`px-2.5 py-1 text-xs transition-colors ${
-              model.databaseType === 'dm'
-                ? 'bg-gov-blue text-white'
-                : 'text-gov-textSecondary hover:bg-gov-bg'
-            }`}
-          >
-            DM (达梦)
-          </button>
-        </div>
-
-        <div className="w-px h-5 bg-gov-border mx-1" />
-
-        <button
-          onClick={handleCopy}
-          className="flex items-center gap-1 px-2 py-1 text-xs text-gov-textSecondary hover:bg-gov-bg rounded transition-colors"
-        >
-          <Copy size={12} />
-          {copied ? '已复制' : '复制'}
-        </button>
-        <button
-          onClick={handleDownload}
-          className="flex items-center gap-1 px-2 py-1 text-xs text-gov-textSecondary hover:bg-gov-bg rounded transition-colors"
-        >
-          <Download size={12} />
-          导出 SQL
-        </button>
-
-        <div className="flex-1" />
-        <span className="text-xs text-gov-textMuted">
-          {filteredModel.tables.length} 张表
-        </span>
-      </div>
-
-      {/* SQL 内容 */}
-      <div className="flex-1 overflow-auto bg-gov-bg">
-        <pre className="p-4 text-sm font-mono text-gov-text whitespace-pre-wrap">
+    <div className="flex-1 relative group">
+      <div className="flex-1 overflow-auto bg-gov-bg h-full">
+        <pre className="p-4 text-sm font-mono text-gov-text whitespace-pre-wrap min-h-full">
           {sql}
         </pre>
       </div>
+      {/* 复制按钮 - hover时显示 */}
+      <button
+        onClick={handleCopy}
+        className="absolute top-2 right-2 p-2 rounded bg-white border border-gov-border shadow-sm opacity-0 group-hover:opacity-100 transition-opacity hover:bg-gov-bg"
+        title="复制 SQL"
+      >
+        {copied ? (
+          <Check size={14} className="text-emerald-600" />
+        ) : (
+          <Copy size={14} className="text-gov-textSecondary" />
+        )}
+      </button>
     </div>
   );
 }

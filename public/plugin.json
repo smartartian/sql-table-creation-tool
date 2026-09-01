@@ -1,0 +1,17 @@
+{
+  "logo": "logo.png",
+  "main": "index.html",
+  "features": [
+    {
+      "code": "db-designer",
+      "cmds": [
+        "数据库设计",
+        "DB设计",
+        "表设计",
+        "ER图",
+        "数据建模"
+      ],
+      "explain": "数据库表结构设计工具，支持可视化ER图、SQL生成、多数据库适配"
+    }
+  ]
+}

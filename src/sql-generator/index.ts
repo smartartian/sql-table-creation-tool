@@ -46,7 +46,9 @@ function generateTableDDL(table: Table, dbType: DatabaseType): string[] {
   for (const idx of table.indexes.filter(i => i.type === 'unique')) {
     const cols = idx.columns.map(ic => {
       const col = table.columns.find(c => c.id === ic.columnId);
-      return col ? escapeIdentifier(col.name, dbType) : '';
+      if (!col) return '';
+      const dir = ic.order === 'desc' ? ' DESC' : '';
+      return escapeIdentifier(col.name, dbType) + dir;
     }).filter(Boolean);
     if (cols.length > 0) {
       columnLines.push(`  CONSTRAINT ${escapeIdentifier(idx.name, dbType)} UNIQUE (${cols.join(', ')})`);
@@ -83,7 +85,9 @@ function generateTableDDL(table: Table, dbType: DatabaseType): string[] {
   for (const idx of table.indexes.filter(i => i.type === 'index' || i.type === 'fulltext')) {
     const cols = idx.columns.map(ic => {
       const col = table.columns.find(c => c.id === ic.columnId);
-      return col ? escapeIdentifier(col.name, dbType) : '';
+      if (!col) return '';
+      const dir = ic.order === 'desc' ? ' DESC' : '';
+      return escapeIdentifier(col.name, dbType) + dir;
     }).filter(Boolean);
     if (cols.length > 0) {
       let idxType = '';
@@ -109,11 +113,16 @@ function generateColumnDef(col: Column, dbType: DatabaseType): string {
     }
   }
 
+  // 自增：达梦用 IDENTITY（置于 NOT NULL 前），MySQL 用 AUTO_INCREMENT（置于 NOT NULL 后）
+  if (dbType === 'dm' && col.autoIncrement) {
+    def += ' IDENTITY(1,1)';
+  }
+
   if (!col.nullable) {
     def += ' NOT NULL';
   }
 
-  if (col.autoIncrement && dbType === 'mysql') {
+  if (dbType === 'mysql' && col.autoIncrement) {
     def += ' AUTO_INCREMENT';
   }
 

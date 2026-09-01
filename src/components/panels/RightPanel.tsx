@@ -2,12 +2,15 @@ import { useState, useMemo } from 'react';
 import { useDesignerStore } from '@/store';
 import { Column, Index } from '@/types';
 import { getDataTypes } from '@/utils/dataTypes';
-import { Plus, Trash2, Key, Lock, Hash, ArrowUpDown, Folder, Layers, X, Table2 } from 'lucide-react';
+import { Plus, Trash2, Key, Lock, Hash, ArrowUpDown, Folder, Layers, X, Table2, TrendingUp, ArrowUp, ArrowDown } from 'lucide-react';
 
 type TabType = 'columns' | 'indexes' | 'relations';
 
 // 表头背景预设色板（深色系，保证白色表名可读）
 const PRESET_COLORS = ['#1a3a5c', '#c41e3a', '#1b5e20', '#283593', '#00695c', '#37474f', '#4e342e', '#5d4037'];
+
+// 支持自增的整数类型（MySQL / 达梦通用）
+const AUTO_INCREMENT_TYPES = ['TINYINT', 'SMALLINT', 'MEDIUMINT', 'INT', 'INTEGER', 'BIGINT'];
 
 export default function RightPanel() {
   const model = useDesignerStore((s) => s.model);
@@ -18,6 +21,7 @@ export default function RightPanel() {
   const deleteColumn = useDesignerStore((s) => s.deleteColumn);
   const reorderColumn = useDesignerStore((s) => s.reorderColumn);
   const addIndex = useDesignerStore((s) => s.addIndex);
+  const updateIndex = useDesignerStore((s) => s.updateIndex);
   const deleteIndex = useDesignerStore((s) => s.deleteIndex);
   const addRelation = useDesignerStore((s) => s.addRelation);
   const deleteRelation = useDesignerStore((s) => s.deleteRelation);
@@ -44,15 +48,15 @@ export default function RightPanel() {
 
   const table = model.tables.find((t) => t.id === ui.selectedTableId);
 
-  // 按序号倒序显示：最新添加的字段在最上方（hooks 必须在条件返回之前）
+  // 按序号正序显示：字段按添加顺序排列
   const sortedColumns = useMemo(
-    () => (table ? [...table.columns].sort((a, b) => b.ordinal - a.ordinal) : []),
+    () => (table ? [...table.columns].sort((a, b) => a.ordinal - b.ordinal) : []),
     [table]
   );
 
   if (!table) {
     return (
-      <div className="flex flex-col h-full bg-white border-l border-gov-border">
+      <div className="flex flex-col h-full bg-white">
         <PanelHeader setRightPanelVisible={setRightPanelVisible} />
         <div className="flex items-center justify-center h-full text-gov-textMuted text-sm">
           选择一张表以编辑属性
@@ -74,7 +78,7 @@ export default function RightPanel() {
   };
 
   return (
-    <div className="flex flex-col h-full bg-white border-l border-gov-border">
+    <div className="flex flex-col h-full bg-white">
       <PanelHeader setRightPanelVisible={setRightPanelVisible} />
       {/* Table header */}
       <div className="px-3 py-3 border-b border-gov-border bg-gov-bg relative">
@@ -250,6 +254,7 @@ export default function RightPanel() {
                 key={idx.id}
                 index={idx}
                 columns={table.columns}
+                onUpdate={(updates) => updateIndex(table.id, idx.id, updates)}
                 onDelete={() => deleteIndex(table.id, idx.id)}
               />
             ))}
@@ -329,14 +334,14 @@ export default function RightPanel() {
                   return (
                     <div
                       key={rel.id}
-                      className="flex items-center justify-between px-2 py-1.5 bg-gov-bg rounded border border-gov-border"
+                      className="flex items-center justify-between gap-2 px-2 py-1.5 bg-gov-bg rounded border border-gov-border"
                     >
-                      <span className="text-xs text-gov-text">
+                      <span className="text-xs text-gov-text truncate min-w-0 flex-1" title={`${fromTable?.name}.${fromCol?.name} ${rel.type} ${toTable?.name}.${toCol?.name}`}>
                         {fromTable?.name}.{fromCol?.name} {rel.type} {toTable?.name}.{toCol?.name}
                       </span>
                       <button
                         onClick={() => deleteRelation(rel.id)}
-                        className="p-0.5 text-gov-textMuted hover:text-gov-red"
+                        className="p-0.5 text-gov-textMuted hover:text-gov-red shrink-0"
                       >
                         <Trash2 size={12} />
                       </button>
@@ -387,6 +392,8 @@ function ColumnEditor({
   onReorder: (targetIndex: number) => void;
 }) {
   const typeInfo = dataTypes.find((t) => t.name === column.dataType);
+  // 仅整数类型支持自增（参考 DBeaver 等工具的校验做法）
+  const isAutoIncrementType = AUTO_INCREMENT_TYPES.includes(column.dataType);
 
   return (
     <div className="p-1.5 bg-white rounded border border-gov-border space-y-1.5">
@@ -486,6 +493,22 @@ function ColumnEditor({
           />
           唯一
         </label>
+        <label
+          className={`flex items-center gap-1 text-xs text-gov-textSecondary cursor-pointer ${
+            !isAutoIncrementType ? 'opacity-40 cursor-not-allowed' : ''
+          }`}
+          title={isAutoIncrementType ? '自动递增' : '仅整数类型支持自增'}
+        >
+          <input
+            type="checkbox"
+            checked={column.autoIncrement || false}
+            onChange={(e) => onUpdate({ autoIncrement: e.target.checked })}
+            disabled={!isAutoIncrementType}
+            className="rounded border-gov-border"
+          />
+          <TrendingUp size={11} />
+          自增
+        </label>
       </div>
 
       {/* 默认值 + 注释（并排压缩） */}
@@ -509,30 +532,129 @@ function ColumnEditor({
   );
 }
 
+// 索引类型选项
+const INDEX_TYPES = ['index', 'unique', 'fulltext', 'primary'];
+// 索引方法选项（默认 + 常用）
+const INDEX_METHODS = [
+  { value: '', label: '默认方法' },
+  { value: 'btree', label: 'BTREE' },
+  { value: 'hash', label: 'HASH' },
+];
+
 function IndexEditor({
   index,
   columns,
+  onUpdate,
   onDelete,
 }: {
   index: Index;
   columns: Column[];
+  onUpdate: (updates: Partial<Index>) => void;
   onDelete: () => void;
 }) {
+  const idxColumns = index.columns;
+
+  const toggleField = (columnId: string) => {
+    const exists = idxColumns.find((ic) => ic.columnId === columnId);
+    if (exists) {
+      onUpdate({ columns: idxColumns.filter((ic) => ic.columnId !== columnId) });
+    } else {
+      onUpdate({ columns: [...idxColumns, { columnId, order: 'asc' }] });
+    }
+  };
+
+  const toggleOrder = (columnId: string) => {
+    onUpdate({
+      columns: idxColumns.map((ic) =>
+        ic.columnId === columnId
+          ? { ...ic, order: ic.order === 'asc' ? 'desc' : 'asc' }
+          : ic
+      ),
+    });
+  };
+
   return (
-    <div className="flex items-center justify-between px-2 py-1.5 bg-white rounded border border-gov-border">
-      <div className="flex items-center gap-2">
-        <span className="text-xs font-medium text-gov-blue">{index.name}</span>
-        <span className="text-xs text-gov-textMuted">{index.type}</span>
-        <span className="text-xs text-gov-textSecondary">
-          {index.columns
-            .map((ic) => columns.find((c) => c.id === ic.columnId)?.name)
-            .filter(Boolean)
-            .join(', ')}
-        </span>
+    <div className="p-1.5 bg-white rounded border border-gov-border space-y-1.5">
+      {/* 第一行：索引名称 + 删除 */}
+      <div className="flex items-center gap-1.5">
+        <input
+          type="text"
+          value={index.name}
+          onChange={(e) => onUpdate({ name: e.target.value })}
+          title="索引名称"
+          className="min-w-0 flex-1 bg-transparent text-xs font-medium text-gov-blue border border-transparent hover:border-gov-border focus:border-gov-blue rounded px-1 py-0.5 focus:outline-none"
+        />
+        <button onClick={onDelete} className="p-0.5 text-gov-textMuted hover:text-gov-red shrink-0">
+          <Trash2 size={12} />
+        </button>
       </div>
-      <button onClick={onDelete} className="p-0.5 text-gov-textMuted hover:text-gov-red">
-        <Trash2 size={12} />
-      </button>
+
+      {/* 第二行：类型 + 方法 */}
+      <div className="flex items-center gap-1.5">
+        <select
+          value={index.type}
+          onChange={(e) => onUpdate({ type: e.target.value as Index['type'] })}
+          title="索引类型"
+          className="flex-1 min-w-0 bg-white border border-gov-border rounded px-1 py-0.5 text-xs text-gov-text focus:outline-none focus:border-gov-blue"
+        >
+          {INDEX_TYPES.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
+        </select>
+        <select
+          value={index.method || ''}
+          onChange={(e) => onUpdate({ method: (e.target.value || undefined) as Index['method'] })}
+          title="索引方法"
+          className="flex-1 min-w-0 bg-white border border-gov-border rounded px-1 py-0.5 text-xs text-gov-text focus:outline-none focus:border-gov-blue"
+        >
+          {INDEX_METHODS.map((m) => (
+            <option key={m.value} value={m.value}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* 第三行：字段多选（带排序方向切换，字段多时滚动） */}
+      <div className="flex flex-wrap gap-1 max-h-28 overflow-y-auto">
+        {columns.map((col) => {
+          const ic = idxColumns.find((x) => x.columnId === col.id);
+          const selected = !!ic;
+          return (
+            <label
+              key={col.id}
+              className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-xs border cursor-pointer ${
+                selected
+                  ? 'bg-gov-blueLight border-gov-blue/40 text-gov-blue'
+                  : 'bg-gov-bg border-gov-border text-gov-textSecondary hover:border-gov-blue/40'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={selected}
+                onChange={() => toggleField(col.id)}
+                className="rounded border-gov-border"
+              />
+              <span className="truncate max-w-[120px]">{col.name}</span>
+              {selected && (
+                <button
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    toggleOrder(col.id);
+                  }}
+                  title={ic?.order === 'desc' ? '降序（点击切换升序）' : '升序（点击切换降序）'}
+                  className="hover:text-gov-red"
+                >
+                  {ic?.order === 'desc' ? <ArrowDown size={11} /> : <ArrowUp size={11} />}
+                </button>
+              )}
+            </label>
+          );
+        })}
+      </div>
     </div>
   );
 }

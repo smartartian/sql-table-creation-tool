@@ -68,6 +68,7 @@ export default function ERCanvas() {
   }, [model.relations, visibleTables]);
 
   const [canvasSize, setCanvasSize] = useState({ width: 800, height: 600 });
+  const [zoomDisplay, setZoomDisplay] = useState(100);
 
   useEffect(() => {
     const applyCanvasSize = () => {
@@ -133,23 +134,18 @@ export default function ERCanvas() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
-    // Grid
-    const gridSize = 20 * state.zoom;
-    ctx.strokeStyle = '#e5e7eb';
-    ctx.lineWidth = 1;
-    const startX = state.offsetX % gridSize;
-    const startY = state.offsetY % gridSize;
-    for (let x = startX; x < width; x += gridSize) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, height);
-      ctx.stroke();
-    }
-    for (let y = startY; y < height; y += gridSize) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(width, y);
-      ctx.stroke();
+    // 灰点背景
+    const dotSize = 1.5;
+    const dotSpacing = 20 * state.zoom;
+    ctx.fillStyle = '#d0d5dd';
+    const startX = state.offsetX % dotSpacing;
+    const startY = state.offsetY % dotSpacing;
+    for (let x = startX; x < width; x += dotSpacing) {
+      for (let y = startY; y < height; y += dotSpacing) {
+        ctx.beginPath();
+        ctx.arc(x, y, dotSize, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     ctx.save();
@@ -178,12 +174,32 @@ export default function ERCanvas() {
   const copiedTableRef = useRef<string | null>(null);
   const pasteCountRef = useRef(0);
 
+  const deleteTable = useDesignerStore((s) => s.deleteTable);
+  const deleteRelation = useDesignerStore((s) => s.deleteRelation);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
         return;
       }
+      
+      // Delete/Backspace 删除选中的表或关系
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (ui.selectedTableId) {
+          if (confirm('确定要删除这张表吗？')) {
+            deleteTable(ui.selectedTableId);
+            selectTable(null);
+          }
+        } else if (ui.selectedRelationId) {
+          if (confirm('确定要删除这个关系吗？')) {
+            deleteRelation(ui.selectedRelationId);
+            selectRelation(null);
+          }
+        }
+        return;
+      }
+
       if (!(e.metaKey || e.ctrlKey)) return;
       const key = e.key.toLowerCase();
       if (key === 'c') {
@@ -201,7 +217,7 @@ export default function ERCanvas() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [ui.selectedTableId, duplicateTable]);
+  }, [ui.selectedTableId, ui.selectedRelationId, duplicateTable, deleteTable, deleteRelation, selectTable, selectRelation]);
 
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
     const pos = getMousePos(e);
@@ -289,11 +305,14 @@ export default function ERCanvas() {
       state.offsetY = mouseY - (mouseY - state.offsetY) * (newZoom / state.zoom);
     }
     state.zoom = newZoom;
+    setZoomDisplay(Math.round(newZoom * 100));
     draw();
   }, [draw]);
 
+  const hasTables = model.tables.length > 0;
+
   return (
-    <div ref={containerRef} className="relative w-full h-full overflow-hidden bg-gov-bg">
+    <div ref={containerRef} className="relative w-full h-full overflow-hidden bg-white">
       <canvas
         ref={canvasRef}
         className="absolute inset-0 cursor-grab active:cursor-grabbing"
@@ -303,8 +322,22 @@ export default function ERCanvas() {
         onMouseLeave={handleMouseUp}
         onWheel={handleWheel}
       />
+      {!hasTables && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <div className="text-center text-gov-textMuted">
+            <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" className="mx-auto mb-4 text-gov-border">
+              <path d="M4 22h14a2 2 0 0 0 2-2V7.5L14.5 2H6a2 2 0 0 0-2 2v4"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <path d="M2 15h10"></path>
+              <path d="m9 18 3-3-3-3"></path>
+            </svg>
+            <p className="text-lg mb-2">暂无表</p>
+            <p className="text-sm">点击左侧面板的 <span className="font-medium text-gov-blue">+</span> 按钮创建第一张表</p>
+          </div>
+        </div>
+      )}
       <div className="absolute bottom-4 right-4 bg-white rounded px-3 py-1.5 text-xs text-gov-textMuted border border-gov-border">
-        {Math.round(stateRef.current.zoom * 100)}%
+        {zoomDisplay}%
       </div>
     </div>
   );
@@ -363,15 +396,26 @@ function drawTable(ctx: CanvasRenderingContext2D, table: Table, isSelected: bool
   ctx.lineTo(x + w, y + headerH);
   ctx.stroke();
 
-  // Table name
+  // PK icon（先计算主键列，为表名截断预留右侧空间）
+  const pkCols = table.columns.filter((c) => c.isPrimaryKey);
+
+  // Table name（过长截断 + 省略号，右侧为 PK 图标预留空间）
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 13px -apple-system, BlinkMacSystemFont, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(table.name, x + 10, y + (hasComment ? 15 : 16));
+  const nameMaxW = w - 10 - (pkCols.length > 0 ? 30 : 8);
+  let nameText = table.name;
+  if (ctx.measureText(nameText).width > nameMaxW) {
+    let len = nameText.length;
+    while (len > 0 && ctx.measureText(nameText.slice(0, len) + '...').width > nameMaxW) {
+      len--;
+    }
+    nameText = nameText.slice(0, len) + '...';
+  }
+  ctx.fillText(nameText, x + 10, y + (hasComment ? 15 : 16));
 
   // PK icon
-  const pkCols = table.columns.filter((c) => c.isPrimaryKey);
   if (pkCols.length > 0) {
     ctx.fillStyle = '#ffffff';
     ctx.font = '10px -apple-system, BlinkMacSystemFont, sans-serif';
@@ -415,11 +459,11 @@ function drawTable(ctx: CanvasRenderingContext2D, table: Table, isSelected: bool
     const colText = `${col.name}: ${typeStr}`;
     const maxWidth = w - 20;
 
-    // 字段注释：最左侧绿色小字
+    // 字段注释：最左侧绿色小字，按宽度百分比分配（最多占行宽 45%），空间足够时完整展示
     let cmtWidth = 0;
     if (col.comment) {
       ctx.fillStyle = '#5a8a3c';
-      const cmtMaxW = Math.min(maxWidth * 0.42, 90);
+      const cmtMaxW = maxWidth * 0.45;
       let cmtText = col.comment;
       if (ctx.measureText(cmtText).width > cmtMaxW) {
         let len = cmtText.length;
@@ -435,7 +479,8 @@ function drawTable(ctx: CanvasRenderingContext2D, table: Table, isSelected: bool
     // 字段名:类型：右对齐（两端对齐布局），剩余空间截断
     ctx.fillStyle = col.isPrimaryKey ? '#c41e3a' : !col.nullable ? '#444444' : '#666666';
     const rightX = x + w - 10;
-    const fieldMaxW = maxWidth - (cmtWidth > 0 ? cmtWidth + 8 : 0);
+    // 字段名区域 = 总宽 - 注释实际占宽（注释已限 45%，字段名至少保留约 55%）
+    const fieldMaxW = Math.max(maxWidth - (cmtWidth > 0 ? cmtWidth + 8 : 0), maxWidth * 0.55);
     let displayText = colText;
     if (ctx.measureText(colText).width > fieldMaxW) {
       let len = colText.length;

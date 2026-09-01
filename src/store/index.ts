@@ -2,6 +2,24 @@ import { create } from 'zustand';
 import { DBModel, Table, Column, Index, Relation, UIState, DatabaseType, FolderNode } from '@/types';
 import { generateId } from '@/utils/id';
 import { mapDataType } from '@/utils/dataTypes';
+import { isUToolsEnvironment, saveModelToUTools, saveHistoryToUTools, loadModelFromUTools, loadHistoryFromUTools } from '@/utils/utools-storage';
+
+// 防抖保存定时器
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+
+// 防抖保存到 uTools 数据库
+function debouncedSaveToUTools(model: DBModel, history: DBModel[]) {
+  if (!isUToolsEnvironment()) return;
+
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+  }
+
+  saveTimer = setTimeout(() => {
+    saveModelToUTools(model);
+    saveHistoryToUTools(history);
+  }, 500); // 500ms 防抖
+}
 
 interface DesignerState {
   model: DBModel;
@@ -45,6 +63,9 @@ interface DesignerState {
   updateFolder: (folderId: string, updates: Partial<FolderNode>) => void;
   deleteFolder: (folderId: string) => void;
   moveNodeToFolder: (nodeId: string, nodeType: 'table' | 'folder', targetFolderId: string | null) => void;
+
+  // uTools 存储
+  loadFromUTools: () => Promise<void>;
 }
 
 function createEmptyModel(): DBModel {
@@ -467,6 +488,9 @@ export const useDesignerStore = create<DesignerState>((set, get) => ({
       newHistory.shift();
     }
     set({ history: newHistory, historyIndex: newHistory.length - 1 });
+
+    // 自动保存到 uTools 数据库
+    debouncedSaveToUTools(model, newHistory);
   },
 
   addFolder: (name, parentId = null) => {
@@ -559,5 +583,21 @@ export const useDesignerStore = create<DesignerState>((set, get) => ({
     const newModel = { ...model, folders: newFolders };
     set({ model: newModel });
     get().pushHistory();
+  },
+
+  // 从 uTools 数据库加载数据
+  loadFromUTools: async () => {
+    if (!isUToolsEnvironment()) return;
+
+    const savedModel = await loadModelFromUTools();
+    const savedHistory = await loadHistoryFromUTools();
+
+    if (savedModel) {
+      set({ model: savedModel });
+    }
+
+    if (savedHistory && savedHistory.length > 0) {
+      set({ history: savedHistory, historyIndex: savedHistory.length - 1 });
+    }
   },
 }));
