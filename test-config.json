@@ -1,0 +1,445 @@
+{
+  "version": "1.0",
+  "databaseType": "mysql",
+  "folders": [
+    {
+      "id": "fld_1",
+      "name": "用户模块",
+      "type": "folder",
+      "parentId": null,
+      "children": ["tbl_user", "tbl_user_profile"]
+    },
+    {
+      "id": "fld_2",
+      "name": "订单模块",
+      "type": "folder",
+      "parentId": null,
+      "children": ["tbl_order", "tbl_order_item"]
+    }
+  ],
+  "tables": [
+    {
+      "id": "tbl_user",
+      "name": "sys_user",
+      "comment": "系统用户表",
+      "engine": "InnoDB",
+      "charset": "utf8mb4",
+      "columns": [
+        {
+          "id": "col_u1",
+          "name": "id",
+          "dataType": "BIGINT",
+          "length": 20,
+          "nullable": false,
+          "autoIncrement": true,
+          "isPrimaryKey": true,
+          "isUnique": false,
+          "comment": "用户ID",
+          "ordinal": 0
+        },
+        {
+          "id": "col_u2",
+          "name": "username",
+          "dataType": "VARCHAR",
+          "length": 64,
+          "nullable": false,
+          "defaultValue": "''",
+          "autoIncrement": false,
+          "isPrimaryKey": false,
+          "isUnique": false,
+          "comment": "用户名",
+          "ordinal": 1
+        },
+        {
+          "id": "col_u3",
+          "name": "email",
+          "dataType": "VARCHAR",
+          "length": 128,
+          "nullable": true,
+          "autoIncrement": false,
+          "isPrimaryKey": false,
+          "isUnique": false,
+          "comment": "邮箱",
+          "ordinal": 2
+        },
+        {
+          "id": "col_u4",
+          "name": "status",
+          "dataType": "TINYINT",
+          "length": 4,
+          "nullable": false,
+          "defaultValue": "1",
+          "autoIncrement": false,
+          "isPrimaryKey": false,
+          "isUnique": false,
+          "comment": "状态(0禁用1启用)",
+          "ordinal": 3
+        },
+        {
+          "id": "col_u5",
+          "name": "created_at",
+          "dataType": "DATETIME",
+          "nullable": false,
+          "autoIncrement": false,
+          "isPrimaryKey": false,
+          "isUnique": false,
+          "comment": "创建时间",
+          "ordinal": 4
+        }
+      ],
+      "indexes": [
+        {
+          "id": "idx_u1",
+          "name": "uk_username",
+          "type": "unique",
+          "columns": [{"columnId": "col_u2", "order": "asc"}]
+        },
+        {
+          "id": "idx_u2",
+          "name": "idx_email",
+          "type": "index",
+          "method": "btree",
+          "columns": [{"columnId": "col_u3", "order": "asc"}]
+        },
+        {
+          "id": "idx_u3",
+          "name": "idx_status_created",
+          "type": "index",
+          "method": "btree",
+          "columns": [
+            {"columnId": "col_u4", "order": "asc"},
+            {"columnId": "col_u5", "order": "desc"}
+          ]
+        }
+      ],
+      "position": {"x": 100, "y": 100},
+      "width": 220,
+      "height": 280,
+      "zIndex": 0
+    },
+    {
+      "id": "tbl_user_profile",
+      "name": "sys_user_profile",
+      "comment": "用户详情表",
+      "engine": "InnoDB",
+      "charset": "utf8mb4",
+      "columns": [
+        {
+          "id": "col_p1",
+          "name": "id",
+          "dataType": "BIGINT",
+          "length": 20,
+          "nullable": false,
+          "autoIncrement": true,
+          "isPrimaryKey": true,
+          "isUnique": false,
+          "comment": "详情ID",
+          "ordinal": 0
+        },
+        {
+          "id": "col_p2",
+          "name": "user_id",
+          "dataType": "BIGINT",
+          "length": 20,
+          "nullable": false,
+          "autoIncrement": false,
+          "isPrimaryKey": false,
+          "isUnique": false,
+          "comment": "关联用户ID",
+          "ordinal": 1
+        },
+        {
+          "id": "col_p3",
+          "name": "nickname",
+          "dataType": "VARCHAR",
+          "length": 64,
+          "nullable": true,
+          "autoIncrement": false,
+          "isPrimaryKey": false,
+          "isUnique": false,
+          "comment": "昵称",
+          "ordinal": 2
+        },
+        {
+          "id": "col_p4",
+          "name": "avatar_url",
+          "dataType": "VARCHAR",
+          "length": 512,
+          "nullable": true,
+          "autoIncrement": false,
+          "isPrimaryKey": false,
+          "isUnique": false,
+          "comment": "头像地址",
+          "ordinal": 3
+        },
+        {
+          "id": "col_p5",
+          "name": "balance",
+          "dataType": "DECIMAL",
+          "length": 10,
+          "precision": 2,
+          "nullable": false,
+          "defaultValue": "0.00",
+          "autoIncrement": false,
+          "isPrimaryKey": false,
+          "isUnique": false,
+          "comment": "账户余额",
+          "ordinal": 4
+        }
+      ],
+      "indexes": [],
+      "position": {"x": 400, "y": 100},
+      "width": 220,
+      "height": 280,
+      "zIndex": 1
+    },
+    {
+      "id": "tbl_order",
+      "name": "biz_order",
+      "comment": "订单主表",
+      "engine": "InnoDB",
+      "charset": "utf8mb4",
+      "columns": [
+        {
+          "id": "col_o1",
+          "name": "order_id",
+          "dataType": "BIGINT",
+          "length": 20,
+          "nullable": false,
+          "autoIncrement": true,
+          "isPrimaryKey": true,
+          "isUnique": false,
+          "comment": "订单ID",
+          "ordinal": 0
+        },
+        {
+          "id": "col_o2",
+          "name": "user_id",
+          "dataType": "BIGINT",
+          "length": 20,
+          "nullable": false,
+          "autoIncrement": false,
+          "isPrimaryKey": false,
+          "isUnique": false,
+          "comment": "下单用户ID",
+          "ordinal": 1
+        },
+        {
+          "id": "col_o3",
+          "name": "order_no",
+          "dataType": "VARCHAR",
+          "length": 32,
+          "nullable": false,
+          "autoIncrement": false,
+          "isPrimaryKey": false,
+          "isUnique": false,
+          "comment": "订单编号",
+          "ordinal": 2
+        },
+        {
+          "id": "col_o4",
+          "name": "total_amount",
+          "dataType": "DECIMAL",
+          "length": 12,
+          "precision": 2,
+          "nullable": false,
+          "defaultValue": "0.00",
+          "autoIncrement": false,
+          "isPrimaryKey": false,
+          "isUnique": false,
+          "comment": "订单总金额",
+          "ordinal": 3
+        },
+        {
+          "id": "col_o5",
+          "name": "status",
+          "dataType": "INT",
+          "length": 10,
+          "nullable": false,
+          "defaultValue": "0",
+          "autoIncrement": false,
+          "isPrimaryKey": false,
+          "isUnique": false,
+          "comment": "订单状态",
+          "ordinal": 4
+        },
+        {
+          "id": "col_o6",
+          "name": "remark",
+          "dataType": "TEXT",
+          "nullable": true,
+          "autoIncrement": false,
+          "isPrimaryKey": false,
+          "isUnique": false,
+          "comment": "备注",
+          "ordinal": 5
+        },
+        {
+          "id": "col_o7",
+          "name": "created_at",
+          "dataType": "DATETIME",
+          "nullable": false,
+          "autoIncrement": false,
+          "isPrimaryKey": false,
+          "isUnique": false,
+          "comment": "创建时间",
+          "ordinal": 6
+        },
+        {
+          "id": "col_o8",
+          "name": "updated_at",
+          "dataType": "TIMESTAMP",
+          "nullable": true,
+          "autoIncrement": false,
+          "isPrimaryKey": false,
+          "isUnique": false,
+          "comment": "更新时间",
+          "ordinal": 7
+        }
+      ],
+      "indexes": [
+        {
+          "id": "idx_o1",
+          "name": "uk_order_no",
+          "type": "unique",
+          "columns": [{"columnId": "col_o3", "order": "asc"}]
+        },
+        {
+          "id": "idx_o2",
+          "name": "idx_user_status",
+          "type": "index",
+          "method": "btree",
+          "columns": [
+            {"columnId": "col_o2", "order": "asc"},
+            {"columnId": "col_o5", "order": "asc"}
+          ]
+        },
+        {
+          "id": "idx_o3",
+          "name": "ft_remark",
+          "type": "fulltext",
+          "columns": [{"columnId": "col_o6", "order": "asc"}]
+        }
+      ],
+      "position": {"x": 100, "y": 450},
+      "width": 240,
+      "height": 350,
+      "zIndex": 2
+    },
+    {
+      "id": "tbl_order_item",
+      "name": "biz_order_item",
+      "comment": "订单明细表",
+      "engine": "InnoDB",
+      "charset": "utf8mb4",
+      "columns": [
+        {
+          "id": "col_oi1",
+          "name": "id",
+          "dataType": "BIGINT",
+          "length": 20,
+          "nullable": false,
+          "autoIncrement": true,
+          "isPrimaryKey": true,
+          "isUnique": false,
+          "comment": "明细ID",
+          "ordinal": 0
+        },
+        {
+          "id": "col_oi2",
+          "name": "order_id",
+          "dataType": "BIGINT",
+          "length": 20,
+          "nullable": false,
+          "autoIncrement": false,
+          "isPrimaryKey": false,
+          "isUnique": false,
+          "comment": "关联订单ID",
+          "ordinal": 1
+        },
+        {
+          "id": "col_oi3",
+          "name": "product_name",
+          "dataType": "VARCHAR",
+          "length": 200,
+          "nullable": false,
+          "autoIncrement": false,
+          "isPrimaryKey": false,
+          "isUnique": false,
+          "comment": "商品名称",
+          "ordinal": 2
+        },
+        {
+          "id": "col_oi4",
+          "name": "quantity",
+          "dataType": "INT",
+          "length": 10,
+          "nullable": false,
+          "defaultValue": "1",
+          "autoIncrement": false,
+          "isPrimaryKey": false,
+          "isUnique": false,
+          "comment": "数量",
+          "ordinal": 3
+        },
+        {
+          "id": "col_oi5",
+          "name": "unit_price",
+          "dataType": "DECIMAL",
+          "length": 10,
+          "precision": 2,
+          "nullable": false,
+          "autoIncrement": false,
+          "isPrimaryKey": false,
+          "isUnique": false,
+          "comment": "单价",
+          "ordinal": 4
+        }
+      ],
+      "indexes": [],
+      "position": {"x": 450, "y": 450},
+      "width": 220,
+      "height": 280,
+      "zIndex": 3
+    }
+  ],
+  "relations": [
+    {
+      "id": "rel_1",
+      "fromTableId": "tbl_user_profile",
+      "fromColumnId": "col_p2",
+      "toTableId": "tbl_user",
+      "toColumnId": "col_u1",
+      "type": "1:1",
+      "onUpdate": "cascade",
+      "onDelete": "cascade"
+    },
+    {
+      "id": "rel_2",
+      "fromTableId": "tbl_order",
+      "fromColumnId": "col_o2",
+      "toTableId": "tbl_user",
+      "toColumnId": "col_u1",
+      "type": "1:N",
+      "onUpdate": "restrict",
+      "onDelete": "restrict"
+    },
+    {
+      "id": "rel_3",
+      "fromTableId": "tbl_order_item",
+      "fromColumnId": "col_oi2",
+      "toTableId": "tbl_order",
+      "toColumnId": "col_o1",
+      "type": "1:N",
+      "onUpdate": "cascade",
+      "onDelete": "set_null"
+    }
+  ],
+  "settings": {
+    "canvas": {
+      "zoom": 1,
+      "offsetX": 0,
+      "offsetY": 0
+    }
+  }
+}

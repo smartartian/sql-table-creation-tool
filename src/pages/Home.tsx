@@ -14,6 +14,7 @@ import { useToast } from '@/components/ui/toast';
 function CenterToolbar() {
   const model = useDesignerStore((s) => s.model);
   const ui = useDesignerStore((s) => s.ui);
+  const setDatabaseType = useDesignerStore((s) => s.setDatabaseType);
   const { toast } = useToast();
 
   // 按左侧筛选范围过滤表和关系
@@ -50,6 +51,17 @@ function CenterToolbar() {
       </button>
 
       <div className="flex-1" />
+
+      {/* 数据库类型选择 */}
+      <select
+        value={model.databaseType}
+        onChange={(e) => setDatabaseType(e.target.value as 'mysql' | 'dm')}
+        className="px-2 py-1 text-xs border border-gov-border rounded bg-white text-gov-text focus:outline-none focus:border-gov-blue cursor-pointer"
+      >
+        <option value="mysql">MySQL</option>
+        <option value="dm">达梦 (DM)</option>
+      </select>
+
       <span className="text-xs text-gov-textMuted">
         {filteredModel.tables.length} 张表
       </span>

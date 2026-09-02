@@ -7,7 +7,7 @@ export default defineConfig({
   base: './',
   build: {
     outDir: 'dist',
-    sourcemap: 'hidden',
+    sourcemap: false,
   },
   plugins: [
     react(),

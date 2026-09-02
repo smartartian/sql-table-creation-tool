@@ -1,4 +1,5 @@
-import { DBModel, Table, Column, Index, Relation, DatabaseType } from '@/types';
+import { DBModel, Table, Column, Relation, DatabaseType } from '@/types';
+import { getDataTypeInfo } from '@/utils/dataTypes';
 
 export function generateDDL(model: DBModel): string {
   const lines: string[] = [];
@@ -27,7 +28,7 @@ function generateTableDDL(table: Table, dbType: DatabaseType): string[] {
     lines.push(`-- ${table.name}: ${table.comment}`);
   }
 
-  let createLine = `CREATE TABLE ${escapeIdentifier(table.name, dbType)} (`;
+  const createLine = `CREATE TABLE ${escapeIdentifier(table.name, dbType)} (`;
   lines.push(createLine);
 
   const columnLines: string[] = [];
@@ -104,7 +105,8 @@ function generateColumnDef(col: Column, dbType: DatabaseType): string {
   let def = escapeIdentifier(col.name, dbType) + ' ';
   def += col.dataType;
 
-  const typeInfo = getTypeInfo(col.dataType, dbType);
+  // 按目标数据库类型判断是否支持长度参数
+  const typeInfo = getDataTypeInfo(col.dataType, dbType);
   if (typeInfo?.hasLength && col.length !== undefined) {
     if (typeInfo.hasPrecision && col.precision !== undefined) {
       def += `(${col.length}, ${col.precision})`;
@@ -154,35 +156,19 @@ function generateRelationDDL(relation: Relation, model: DBModel): string[] {
   return lines;
 }
 
+/** MySQL 标识符最大 64 字符 */
+function truncateIdentifier(name: string): string {
+  return name.length > 64 ? name.slice(0, 64) : name;
+}
+
 function escapeIdentifier(name: string, dbType: DatabaseType): string {
-  if (dbType === 'mysql') return `\`${name}\``;
-  return `"${name}"`;
+  const safe = truncateIdentifier(name);
+  if (dbType === 'mysql') return `\`${safe}\``;
+  return `"${safe}"`;
 }
 
 function escapeString(str: string): string {
   return str.replace(/'/g, "''");
 }
 
-function getTypeInfo(dataType: string, dbType: DatabaseType): { hasLength: boolean; hasPrecision: boolean } | null {
-  const types: Record<string, { hasLength: boolean; hasPrecision: boolean }> = {
-    'TINYINT': { hasLength: true, hasPrecision: false },
-    'SMALLINT': { hasLength: true, hasPrecision: false },
-    'MEDIUMINT': { hasLength: true, hasPrecision: false },
-    'INT': { hasLength: true, hasPrecision: false },
-    'BIGINT': { hasLength: true, hasPrecision: false },
-    'FLOAT': { hasLength: true, hasPrecision: true },
-    'DOUBLE': { hasLength: true, hasPrecision: true },
-    'DECIMAL': { hasLength: true, hasPrecision: true },
-    'NUMERIC': { hasLength: true, hasPrecision: true },
-    'NUMBER': { hasLength: true, hasPrecision: true },
-    'CHAR': { hasLength: true, hasPrecision: false },
-    'CHARACTER': { hasLength: true, hasPrecision: false },
-    'VARCHAR': { hasLength: true, hasPrecision: false },
-    'VARCHAR2': { hasLength: true, hasPrecision: false },
-    'BINARY': { hasLength: true, hasPrecision: false },
-    'VARBINARY': { hasLength: true, hasPrecision: false },
-    'BIT': { hasLength: true, hasPrecision: false },
-    'VARBIT': { hasLength: true, hasPrecision: false },
-  };
-  return types[dataType] || null;
-}
+

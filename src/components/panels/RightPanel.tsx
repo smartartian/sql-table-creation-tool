@@ -85,8 +85,10 @@ export default function RightPanel() {
         <input
           type="text"
           value={table.name}
+          maxLength={64}
           onChange={(e) => updateTable(table.id, { name: e.target.value })}
           className="w-full bg-transparent text-base font-semibold text-gov-text border border-transparent hover:border-gov-border focus:border-gov-blue rounded px-2 py-1 focus:outline-none"
+          title={`表名最长 64 个字符（当前 ${table.name.length}/64）`}
         />
         <input
           type="text"
